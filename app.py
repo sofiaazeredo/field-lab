@@ -542,7 +542,7 @@ g_cat, g1, g2, g_sankey, g3 = st.tabs([
     f"Catálogo ({base_nome})",
     "Evolução",
     "Categorias",
-    "Fluxo (Sankey)",
+    "Fluxo",
     "Monte seu gráfico",
 ])
 
