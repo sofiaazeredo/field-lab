@@ -97,24 +97,37 @@ section[data-testid="stSidebar"] [data-baseweb="tag"] * {{ color: #fff !importan
 .leg {{ display:flex; align-items:center; gap:10px; font-size:13px; color:{PRETO}; }}
 .leg .c {{ min-width:46px; height:30px; border-radius:8px; color:#fff; font-weight:700; font-family:'Poppins';
           display:flex; align-items:center; justify-content:center; font-size:13px; }}
+
+/* Catálogo de Projetos e Produtos */
+.fl-card {{
+  background: #ffffff;
+  border: 1px solid rgba(1, 54, 108, 0.12);
+  border-top: 5px solid {AZUL};
+  border-radius: 18px;
+  padding: 18px 20px;
+  height: 100%;
+  box-shadow: 0 6px 18px rgba(1, 54, 108, 0.08);
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}}
+.fl-card.prod {{ border-top-color: {AZUL2}; }}
+.fl-meta {{ color: #5c6f89; font-size: 12px; font-weight: 600; margin-bottom: 6px; letter-spacing: .3px; }}
+.fl-title {{ font-size: 15.5px; font-weight: 700; color: {AZUL}; line-height: 1.35; margin-bottom: 6px; }}
+.fl-sub {{ color: #333; font-size: 12.5px; margin-bottom: 10px; line-height: 1.4; }}
+.fl-chip {{
+  display: inline-block; background: {LILAS}; color: {AZUL}; font-weight: 600;
+  border-radius: 8px; padding: 3px 9px; font-size: 11.5px; margin: 0 5px 5px 0;
+}}
+.fl-chip.alt {{ background: #e3f4fc; color: #0563a8; }}
+.fl-ods {{
+  display: inline-block; border-radius: 6px; padding: 2px 7px; font-size: 11px;
+  font-weight: 700; margin: 2px 4px 0 0;
+}}
+
 .stTabs [data-baseweb="tab"] {{ font-family:'Poppins'; font-weight:600; color:{AZUL}; }}
 .stTabs [aria-selected="true"] {{ border-bottom-color:{AZUL2} !important; color:{AZUL2} !important; }}
-/* Catálogo de produtos */
-.pgrid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:16px; margin:8px 0 14px; }}
-.pcard {{ background:#fff; border-radius:18px; padding:16px 20px 14px; border-left:6px solid {AZUL2};
-         box-shadow:0 6px 18px rgba(1,54,108,.08); display:flex; flex-direction:column; transition:transform .2s, box-shadow .2s; }}
-.pcard:hover {{ transform:translateY(-3px); box-shadow:0 12px 26px rgba(1,54,108,.16); border-left-color:{AZUL}; }}
-.pcard .meta {{ font-size:12px; color:#444; text-transform:uppercase; letter-spacing:1px; margin-bottom:8px; }}
-.pcard .tit {{ font-family:'Poppins'; font-size:15.5px; font-weight:600; color:{AZUL}; line-height:1.35; margin-bottom:6px;
-              display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; }}
-.pcard .sub {{ font-size:13px; color:#333; margin-bottom:3px; }}
-.pcard .sub b {{ color:{AZUL}; font-weight:600; }}
-.pcard .chips {{ margin-top:auto; padding-top:10px; }}
-.chip {{ display:inline-block; background:#d9ecf8; color:{AZUL}; border-radius:8px; padding:2px 10px; font-size:12px;
-        margin:0 6px 6px 0; font-weight:500; }}
-.chip.alt {{ background:{LILAS}; color:{AZUL}; }}
-.chip.ods {{ color:#fff; font-weight:700; }}
-.pcard a {{ color:{AZUL2}; font-size:13px; font-weight:600; text-decoration:none; }}
 </style>
 """, unsafe_allow_html=True)
 
@@ -268,146 +281,52 @@ def barras_ods(df, titulo, x="ANO"):
     return estilo(fig, 440)
 
 
+def sankey_fluxo(df, cols, titulo, h=520):
+    """Diagrama de Sankey adaptável às colunas disponíveis na base selecionada."""
+    valid_cols = [c for c in cols if c in df.columns]
+    sub = df[valid_cols].dropna().astype(str)
+    if len(valid_cols) < 2 or sub.empty:
+        return None
+
+    labels = [f"{c}|{v}" for c in valid_cols for v in sorted(sub[c].unique())]
+    idx = {l: i for i, l in enumerate(labels)}
+    src, tgt, val = [], [], []
+
+    for c1, c2 in zip(valid_cols[:-1], valid_cols[1:]):
+        g = sub.groupby([c1, c2]).size().reset_index(name="n")
+        for _, r in g.iterrows():
+            src.append(idx[f"{c1}|{r[c1]}"])
+            tgt.append(idx[f"{c2}|{r[c2]}"])
+            val.append(int(r["n"]))
+
+    stage_colors = [AZUL, AZUL2, "#2b63b7", "#5c6f89"]
+    node_colors = [stage_colors[valid_cols.index(l.split("|")[0]) % len(stage_colors)] for l in labels]
+
+    fig = go.Figure(go.Sankey(
+        arrangement="snap",
+        node=dict(
+            label=[l.split("|")[1] for l in labels],
+            color=node_colors,
+            pad=16,
+            thickness=16,
+            line=dict(color="#ffffff", width=1.5),
+        ),
+        link=dict(
+            source=src,
+            target=tgt,
+            value=val,
+            color="rgba(7, 139, 205, 0.22)",
+        ),
+    ))
+    fig.update_layout(title=titulo)
+    return estilo(fig, h)
+
+
 def separa_nomes(s):
     if not s:
         return []
     partes = re.split(r"\s+E\s+|,|;|/", str(s))
     return [p.strip().upper() for p in partes if len(p.strip()) > 2]
-
-
-# ================= Catálogo de produtos e fluxo Sankey =================
-SEM_INFO = "Não informado"
-ICONES_FORMA = [("PODCAST", "🎙️"), ("AUDIO", "🎙️"), ("VIDEO", "🎞️"), ("DOCUMENTARIO", "🎞️"), ("AUDIOVISUAL", "🎞️"),
-                ("ARTIGO", "📄"), ("CARTILHA", "📖"), ("GUIA", "📖"), ("MANUAL", "📖"), ("LIVRO", "📖"),
-                ("RELATORIO", "🗂️"), ("PESQUISA", "🗂️"), ("NOTA", "🗂️"), ("PARECER", "🗂️"), ("MINUTA", "🗂️"),
-                ("INFOGRAF", "📊"), ("DASHBOARD", "📊"), ("PLATAFORMA", "💻"), ("SITE", "💻"), ("APLICATIVO", "💻"),
-                ("EVENTO", "🎤"), ("OFICINA", "🎤"), ("WEBINAR", "💻"), ("CURSO", "🎓"), ("CAMPANHA", "📣")]
-
-
-def icone_forma(txt):
-    n = _norm(txt or "")
-    return next((i for k, i in ICONES_FORMA if k in n), "📁")
-
-
-def enriquecer_produtos(prod, proj):
-    """Traz do cadastro de projetos (pelo FP) as colunas que a aba de produtos não tem (trilha, supervisão, tema)."""
-    out = prod.copy()
-    extra = [c for c in ("TRILHAS", "SUPERVISÃO", "TEMA (NOME)") if c in proj.columns and c not in out.columns]
-    if not extra:
-        return out
-    ref = proj.assign(_K=proj["FP"].fillna("").map(_norm)).drop_duplicates("_K").set_index("_K")[extra]
-    out["_K"] = out["FP"].fillna("").map(_norm)
-    return out.merge(ref, left_on="_K", right_index=True, how="left").drop(columns="_K")
-
-
-def _esc(x):
-    return html.escape(str(x)) if x is not None and not pd.isna(x) else ""
-
-
-def catalogo(df):
-    """Cartões dos produtos, com busca, ordenação e paginação."""
-    c1, c2, c3 = st.columns([3, 2, 1.4])
-    busca = c1.text_input("Buscar no catálogo", placeholder="Projeto, produto, tema, supervisor...", key="cat_busca")
-    ordem = c2.selectbox("Ordenar por", ["Mais recentes", "Mais antigos", "Projeto (A–Z)", "Formato"], key="cat_ordem")
-    por_pag = c3.selectbox("Cartões por página", [12, 24, 48], key="cat_pp")
-
-    cat = df.copy()
-    if busca:
-        blob = cat.drop(columns=["ODS_LISTA"]).astype(str).agg(" ".join, axis=1).map(_norm)
-        cat = cat[blob.str.contains(_norm(busca), regex=False)]
-    if cat.empty:
-        st.info("Nenhum produto encontrado com essa busca.")
-        return
-    if ordem == "Mais recentes":
-        cat = cat.sort_values(["ANO", "SEMESTRE"], ascending=False)
-    elif ordem == "Mais antigos":
-        cat = cat.sort_values(["ANO", "SEMESTRE"])
-    elif ordem == "Projeto (A–Z)":
-        cat = cat.sort_values("FP")
-    elif "FORMA SIMPLIFICADA" in cat:
-        cat = cat.sort_values(["FORMA SIMPLIFICADA", "FP"])
-
-    n_pag = max(1, -(-len(cat) // por_pag))
-    st.session_state["cat_pag"] = min(max(1, st.session_state.get("cat_pag", 1)), n_pag)
-    b1, b2 = st.columns([1, 4])
-    pag = b1.number_input("Página", 1, n_pag, key="cat_pag")
-    b2.markdown(f"<div style='padding-top:32px;font-size:13px;color:#555'>{len(cat)} produto(s) · página {pag} de {n_pag}</div>",
-                unsafe_allow_html=True)
-    cat = cat.iloc[(pag - 1) * por_pag: pag * por_pag]
-
-    col_link = next((c for c in cat.columns if _norm(c) in ("LINK", "URL", "PRODUTO", "PRODUTOS", "LINK DO PRODUTO")
-                     and cat[c].astype(str).str.startswith("http").any()), None)
-    cards = []
-    for r in cat.to_dict("records"):
-        forma = r.get("FORMA SIMPLIFICADA")
-        titulo = r.get("FORMA COMPLETA") or r.get("FP")
-        meta = f"{icone_forma(forma or titulo)} {_esc(forma) or 'Produto'} · {_esc(r.get('PERÍODO'))}"
-        subs = []
-        if r.get("FORMA COMPLETA") and r.get("FP"):
-            subs.append(f"<div class='sub'><b>Projeto:</b> {_esc(r['FP'])}</div>")
-        if r.get("SUPERVISÃO"):
-            subs.append(f"<div class='sub'><b>Supervisão:</b> {_esc(r['SUPERVISÃO'])}</div>")
-        if r.get("PÚBLICO-ALVO"):
-            subs.append(f"<div class='sub'><b>Público-alvo:</b> {_esc(r['PÚBLICO-ALVO'])}</div>")
-        chips = ""
-        if r.get("TRILHAS"):
-            chips += f"<span class='chip'>{_esc(str(r['TRILHAS']).title())}</span>"
-        if r.get("IMPACTO SOCIAL"):
-            chips += f"<span class='chip alt'>{_esc(r['IMPACTO SOCIAL'])}</span>"
-        for o in r.get("ODS_LISTA", []):
-            txt = PRETO if o in ODS_TXT_ESCURO else "#fff"
-            chips += (f"<span class='chip ods' title='{_esc(ODS_NOMES[o])}' "
-                      f"style='background:{ODS_COR[o]};color:{txt}'>ODS {o}</span>")
-        link = ""
-        if col_link and str(r.get(col_link, "")).startswith("http"):
-            link = f"<div><a href='{_esc(r[col_link])}' target='_blank'>Ver produto ↗</a></div>"
-        cards.append(f"<div class='pcard'><div class='meta'>{meta}</div><div class='tit'>{_esc(titulo)}</div>"
-                     f"{''.join(subs)}<div class='chips'>{chips}</div>{link}</div>")
-    st.markdown(f"<div class='pgrid'>{''.join(cards)}</div>", unsafe_allow_html=True)
-
-
-def _rgba(hexcor, a):
-    h = hexcor.lstrip("#")
-    return f"rgba({int(h[0:2], 16)},{int(h[2:4], 16)},{int(h[4:6], 16)},{a})"
-
-
-def sankey(df, etapas, top_n, titulo, h=None):
-    """Fluxo entre categorias: cada etapa é uma coluna; a espessura do fluxo é o nº de registros."""
-    d_ = df[etapas].copy()
-    for c in etapas:
-        s_ = d_[c].fillna(SEM_INFO).astype(str)
-        mantem = s_.value_counts().head(top_n).index
-        d_[c] = s_.where(s_.isin(mantem), "Outros")
-    nos, idx = [], {}
-    for i, c in enumerate(etapas):
-        for v in sorted(d_[c].unique()):
-            idx[(i, v)] = len(nos)
-            nos.append((i, v))
-    src, tgt, val = [], [], []
-    for i in range(len(etapas) - 1):
-        g = d_.groupby([etapas[i], etapas[i + 1]]).size().reset_index(name="n")
-        for r in g.itertuples(index=False):
-            src.append(idx[(i, r[0])]); tgt.append(idx[(i + 1, r[1])]); val.append(r[2])
-    pal = [AZUL, AZUL2, "#5c6f89", "#3aa6dc", "#024a8f", "#7cc3e8"]
-    cor_no = [pal[i % len(pal)] for i, _ in nos]
-    rot = [v if len(v) <= 38 else v[:36] + "…" for _, v in nos]
-    fig = go.Figure(go.Sankey(
-        arrangement="snap",
-        node=dict(label=rot, color=cor_no, pad=14, thickness=16, line=dict(color="#fff", width=1),
-                  customdata=[f"{etapas[i].title()}: {v}" for i, v in nos],
-                  hovertemplate="%{customdata}<br>%{value} registro(s)<extra></extra>"),
-        link=dict(source=src, target=tgt, value=val, color=[_rgba(cor_no[s_], .28) for s_ in src],
-                  hovertemplate="%{source.customdata}<br>→ %{target.customdata}<br>%{value} registro(s)<extra></extra>"),
-        textfont=dict(family="Poppins", size=12, color=PRETO)))
-    # cabeçalho de cada coluna do fluxo
-    n = len(etapas)
-    for i, c in enumerate(etapas):
-        fig.add_annotation(x=i / (n - 1) if n > 1 else 0, y=1.08, xref="paper", yref="paper", showarrow=False,
-                           text=f"<b>{c.title()}</b>", font=dict(family="Poppins", size=13, color=AZUL),
-                           xanchor="left" if i == 0 else ("right" if i == n - 1 else "center"))
-    fig.update_layout(title=titulo)
-    maior = max(sum(1 for t in nos if t[0] == i) for i in range(n))
-    return estilo(fig, h or max(480, 34 * maior + 140))
 
 
 # ================= Header =================
@@ -619,8 +538,111 @@ if painel:
                     tab = tab[tab["Supervisor"].str.contains(busca, case=False, na=False)]
                 st.dataframe(tab, width="stretch", hide_index=True)
 
-g1, g2, g3, g4, g5 = st.tabs(["Evolução", "Categorias", "Monte seu gráfico", "Catálogo de produtos",
-                              "Fluxo (Sankey)"])
+g_cat, g1, g2, g_sankey, g3 = st.tabs([
+    f"Catálogo ({base_nome})",
+    "Evolução",
+    "Categorias",
+    "Fluxo (Sankey)",
+    "Monte seu gráfico",
+])
+
+with g_cat:
+    c_busca, c_ord, c_pag = st.columns([3, 1.5, 1])
+    q_cat = c_busca.text_input(
+        "Buscar no catálogo",
+        placeholder="Título do FP, tema, formato, supervisor ou autoria...",
+        key="cat_busca",
+    )
+    opcoes_ord = ["Período (mais recente)", "Projeto / FP (A–Z)"]
+    if base_nome == "Projetos" and "TRILHAS" in d.columns:
+        opcoes_ord.append("Trilha")
+    elif "FORMA SIMPLIFICADA" in d.columns:
+        opcoes_ord.append("Formato")
+    sort_cat = c_ord.selectbox("Ordenar por", opcoes_ord, key="cat_ord")
+
+    cat_df = d.copy()
+    if q_cat:
+        cols_busca = [c for c in ["FP", "TRILHAS", "TEMA (NOME)", "FORMA SIMPLIFICADA",
+                                  "FORMA COMPLETA", "SUPERVISÃO", "AUTORIA", "PÚBLICO-ALVO"] if c in cat_df]
+        blob = cat_df[cols_busca].fillna("").astype(str).agg(" ".join, axis=1).str.lower()
+        cat_df = cat_df[blob.str.contains(q_cat.lower(), regex=False)]
+
+    if sort_cat.startswith("Período"):
+        cat_df = cat_df.sort_values(["ANO", "SEMESTRE"], ascending=False)
+    elif sort_cat.startswith("Projeto"):
+        cat_df = cat_df.sort_values("FP", na_position="last")
+    elif sort_cat == "Trilha":
+        cat_df = cat_df.sort_values("TRILHAS", na_position="last")
+    elif sort_cat == "Formato":
+        cat_df = cat_df.sort_values("FORMA SIMPLIFICADA", na_position="last")
+
+    por_pagina = 18
+    total_itens = len(cat_df)
+    total_pags = max(1, (total_itens + por_pagina - 1) // por_pagina)
+    pag = c_pag.number_input(f"Página (1–{total_pags})", min_value=1, max_value=total_pags, value=1, key="cat_pag")
+    st.caption(f"Exibindo {min(por_pagina, max(0, total_itens - (pag - 1) * por_pagina))} de {total_itens} registros ({base_nome.lower()}).")
+
+    fatia = cat_df.iloc[(pag - 1) * por_pagina : pag * por_pagina]
+    if fatia.empty:
+        st.info("Nenhum item encontrado para essa busca no catálogo.")
+    else:
+        for i in range(0, len(fatia), 3):
+            cols = st.columns(3)
+            for col, (_, r) in zip(cols, fatia.iloc[i : i + 3].iterrows()):
+                periodo = html.escape(str(r.get("PERÍODO", "")))
+                fp_titulo = html.escape(str(r.get("FP") or "Sem título"))
+
+                if base_nome == "Projetos":
+                    trilha = str(r.get("TRILHAS") or "")
+                    tema = str(r.get("TEMA (NOME)") or "")
+                    sup = str(r.get("SUPERVISÃO") or "Não informada")
+                    meta_txt = f"PROJETO · {periodo}" + (f" · {html.escape(trilha)}" if trilha else "")
+                    titulo_card = fp_titulo
+                    sub_card = f"<b>Supervisão:</b> {html.escape(sup)}"
+                    chip1 = html.escape(tema) if tema else ""
+                    card_cls = ""
+                else:
+                    f_simp = str(r.get("FORMA SIMPLIFICADA") or "Produto")
+                    f_comp = str(r.get("FORMA COMPLETA") or "")
+                    autoria = str(r.get("AUTORIA") or "")
+                    meta_txt = f"{html.escape(f_simp.upper())} · {periodo}"
+                    titulo_card = html.escape(f_comp) if f_comp else fp_titulo
+                    sub_card = f"<b>FP:</b> {fp_titulo}" + (f"<br><b>Autoria:</b> {html.escape(autoria)}" if autoria else "")
+                    chip1 = html.escape(f_simp)
+                    card_cls = "prod"
+
+                pub = html.escape(str(r.get("PÚBLICO-ALVO") or ""))
+                imp = html.escape(str(r.get("IMPACTO SOCIAL") or ""))
+                ods_badges = "".join(
+                    f"<span class='fl-ods' style='background:{ODS_COR[o]};"
+                    f"color:{PRETO if o in ODS_TXT_ESCURO else '#fff'}'>ODS {o}</span>"
+                    for o in (r.get("ODS_LISTA") or [])
+                )
+
+                chips_html = ""
+                if chip1:
+                    chips_html += f"<span class='fl-chip'>{chip1}</span>"
+                if pub:
+                    chips_html += f"<span class='fl-chip alt'>{pub}</span>"
+                if imp:
+                    chips_html += f"<span class='fl-chip alt'>{imp}</span>"
+
+                col.markdown(
+                    f"""
+                    <div class="fl-card {card_cls}">
+                      <div>
+                        <div class="fl-meta">{meta_txt}</div>
+                        <div class="fl-title">{titulo_card}</div>
+                        <div class="fl-sub">{sub_card}</div>
+                      </div>
+                      <div>
+                        <div>{chips_html}</div>
+                        <div style="margin-top:4px">{ods_badges}</div>
+                      </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
 
 with g1:
     tot = pd.concat([dproj.groupby("PERÍODO")["FP"].nunique().rename("Projetos"),
@@ -635,6 +657,28 @@ with g2:
     cols = st.columns(2)
     for i, col in enumerate(categoricas):
         cols[i % 2].plotly_chart(barra_h(d, col, col.title(), AZUL if i % 2 == 0 else AZUL2), width="stretch")
+
+with g_sankey:
+    st.caption("Fluxo relacional entre as dimensões dos Field Projects conforme a base selecionada.")
+    if base_nome == "Projetos":
+        caminhos_disponiveis = {
+            "Público-alvo → Trilha → Impacto Social": ["PÚBLICO-ALVO", "TRILHAS", "IMPACTO SOCIAL"],
+            "Trilha → Tema → Público-alvo": ["TRILHAS", "TEMA (NOME)", "PÚBLICO-ALVO"],
+            "Trilha → Impacto Social": ["TRILHAS", "IMPACTO SOCIAL"],
+        }
+    else:
+        caminhos_disponiveis = {
+            "Público-alvo → Formato → Impacto Social": ["PÚBLICO-ALVO", "FORMA SIMPLIFICADA", "IMPACTO SOCIAL"],
+            "Formato → Impacto Social": ["FORMA SIMPLIFICADA", "IMPACTO SOCIAL"],
+            "Público-alvo → Formato": ["PÚBLICO-ALVO", "FORMA SIMPLIFICADA"],
+        }
+
+    escolha_fluxo = st.selectbox("Selecione o fluxo", list(caminhos_disponiveis.keys()), key="sankey_path")
+    fig_sankey = sankey_fluxo(d, caminhos_disponiveis[escolha_fluxo], f"{escolha_fluxo} ({base_nome})")
+    if fig_sankey is not None:
+        st.plotly_chart(fig_sankey, width="stretch")
+    else:
+        st.info("Dados insuficientes para gerar o diagrama de fluxo com os filtros atuais.")
 
 with g3:
     c1, c2, c3 = st.columns(3)
@@ -674,30 +718,6 @@ with g3:
             estilo(fig, 540)
         st.plotly_chart(fig, width="stretch")
 
-with g4:
-    st.caption("Cada cartão é um produto dos Field Projects. Os filtros da barra lateral também valem aqui.")
-    catalogo(enriquecer_produtos(dprod, bases["Projetos"]))
-
-with g5:
-    st.caption("Como os registros se distribuem entre as categorias: a espessura de cada fluxo é o número de "
-               "projetos/produtos. Escolha a base e as etapas (na ordem em que devem aparecer).")
-    f1, f2, f3 = st.columns([1.2, 3, 1.4])
-    base_fluxo = f1.radio("Base do fluxo", ["Produtos", "Projetos"], index=0 if base_nome == "Produtos" else 1,
-                          key="sk_base")
-    df_fluxo = enriquecer_produtos(dprod, bases["Projetos"]) if base_fluxo == "Produtos" else dproj
-    candidatas = ["PÚBLICO-ALVO", "TRILHAS", "FORMA SIMPLIFICADA", "IMPACTO SOCIAL", "TEMA (NOME)", "SUPERVISÃO"]
-    disponiveis = [c for c in candidatas if c in df_fluxo.columns and df_fluxo[c].notna().any()]
-    padrao = [c for c in (["PÚBLICO-ALVO", "TRILHAS", "FORMA SIMPLIFICADA"] if base_fluxo == "Produtos"
-                          else ["PÚBLICO-ALVO", "TRILHAS", "IMPACTO SOCIAL"]) if c in disponiveis]
-    etapas = f2.multiselect("Etapas do fluxo", disponiveis, default=padrao, key=f"sk_etapas_{base_fluxo}")
-    top_n = f3.slider("Itens por etapa", 3, 20, 8, key="sk_top",
-                      help="As categorias menos frequentes de cada etapa são agrupadas em 'Outros'.")
-    if len(etapas) < 2:
-        st.info("Escolha pelo menos duas etapas para desenhar o fluxo.")
-    else:
-        st.plotly_chart(sankey(df_fluxo, etapas, top_n,
-                               f"{base_fluxo}: " + " → ".join(e.title() for e in etapas)), width="stretch")
-
 # ============================================================
 # SEÇÃO 2 — ODS
 # ============================================================
@@ -723,7 +743,7 @@ def panorama_ods(ods, base_lbl, df):
     tot = df["FP"].nunique() if base_lbl == "Projetos" else len(df)
     kpis([(base_lbl, n), (f"% do total de {base_lbl.lower()}", f"{n / tot * 100:.1f}%"),
           ("Anos com registros", sub["ANO"].nunique()),
-          ("Público-alvo mais frequente" if False else "Públicos-alvo distintos", sub["PÚBLICO-ALVO"].nunique())],
+          ("Públicos-alvo distintos", sub["PÚBLICO-ALVO"].nunique())],
          ODS_COR[ods])
     cor = ODS_COR[ods]
     a, b, c_, d_ = st.tabs(["Por ano", "Perfil", "Público e impacto", f"Lista de {base_lbl.lower()}"])
@@ -982,6 +1002,6 @@ else:
         st.dataframe(rprod[cq_], width="stretch", hide_index=True)
         st.caption("Seleção por palavras-chave: racismo, racial, raça, negro/a, preto/a, indígena, quilombola, "
                    "étnico, afro, escravidão, povos/comunidades tradicionais, cigano.")
-        st.download_button(f"Baixar seleção (projetos + produtos)",
+        st.download_button("Baixar seleção (projetos + produtos)",
                            pd.concat([rproj[cp_].assign(BASE="Projeto"), rprod[cq_].assign(BASE="Produto")])
                            .to_csv(index=False).encode("utf-8-sig"), "ods18_discriminacao_racial.csv", "text/csv")
