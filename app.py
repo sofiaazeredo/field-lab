@@ -439,9 +439,7 @@ with tab_hist:
     st.markdown("<div class='fl-hist-box'>", unsafe_allow_html=True)
     st.subheader("Atividades atuais — Field LAB (novo ciclo a partir de 2027)")
     st.markdown(
-        "A partir de **2027**, o **Field LAB** inaugura um novo ciclo estruturado em **6 eixos** "
-        "(com a *Mostra de Impacto Jurídico e Social* bienal e o *Programa de Residência em Extensão "
-        "no Direito* a partir do 2º ano do Field LAB):"
+        "A partir de **2027**, o **Field LAB** inaugura um novo ciclo estruturado em **6 eixos**:"
     )
     st.markdown(
         """
