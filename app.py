@@ -459,7 +459,7 @@ with tab_hist:
         st.markdown(
             "Use a aba **História** para o contexto histórico e as atividades atuais, e a aba **Painel** "
             "para explorar os cartões de visão geral, o **Catálogo**, a **Evolução**, as **Categorias**, "
-            "o **Fluxo (Sankey)** e **Monte seu gráfico**, aplicando os filtros na barra lateral."
+            "o **Fluxo** e **Monte seu gráfico**, aplicando os filtros na barra lateral."
         )
     with st.expander("O que os gráficos significam"):
         st.markdown(
@@ -624,7 +624,7 @@ with tab_painel:
         f"Catálogo ({base_nome})",
         "Evolução",
         "Categorias",
-        "Fluxo (Sankey)",
+        "Fluxo",
         "Monte seu gráfico",
     ])
 
